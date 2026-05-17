@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Mes chaînes IPTV</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .channel { margin: 10px 0; }
+        a { text-decoration: none; background: #0077cc; color: white; padding: 5px 10px; border-radius: 5px; }
+        img { vertical-align: middle; width: 30px; height: 30px; margin-right: 10px; }
+    </style>
+</head>
+<body>
+    <h1>📺 Mes chaînes</h1>
+    <div id="list"></div>
+    <script>
+      
+        const playlistUrl = 'https://raw.githubusercontent.com/amaman0906-crypto/myiptv/refs/heads/main/myiptv1.m3u
+';
+        
+        async function loadChannels() {
+            const response = await fetch(playlistUrl);
+            const text = await response.text();
+            const lines = text.split('\n');
+            let html = '';
+            let currentName = '';
+            let currentLogo = '';
+            for (let line of lines) {
+                if (line.startsWith('#EXTINF')) {
+                    const logoMatch = line.match(/tvg-logo="([^"]+)"/);
+                    currentLogo = logoMatch ? logoMatch[1] : '';
+                    const nameMatch = line.match(/,(.*)$/);
+                    currentName = nameMatch ? nameMatch[1] : 'Sans nom';
+                } else if (line.startsWith('http')) {
+                    html += `<div class="channel">
+                        <img src="${currentLogo || 'https://via.placeholder.com/30'}" onerror="this.src='https://via.placeholder.com/30'">
+                        <strong>${currentName}</strong> 
+                        <a href="${line}" target="_blank">Regarder</a>
+                    </div>`;
+                }
+            }
+            document.getElementById('list').innerHTML = html;
+        }
+        loadChannels();
+    </script>
+</body>
+</html>
