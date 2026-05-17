@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>📺 Mon Annuaire IPTV</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #1e3c72;
+            margin-bottom: 10px;
+        }
+        .filter-bar {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .filter-bar input {
+            padding: 8px 12px;
+            width: 260px;
+            border: 1px solid #ccc;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .filter-bar button {
+            padding: 8px 16px;
+            background: #1e3c72;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .groups-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .group-card {
+            background: white;
+            border-radius: 16px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .group-title {
+            background: #1e3c72;
+            color: white;
+            padding: 12px 20px;
+            font-size: 1.4em;
+            font-weight: bold;
+        }
+        .channels-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+            padding: 16px;
+        }
+        .channel-card {
+            background: #fefefe;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            transition: transform 0.1s, box-shadow 0.2s;
+            border: 1px solid #e0e0e0;
+        }
+        .channel-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+        .channel-logo {
+            width: 60px;
+            height: 60px;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+        .channel-name {
+            font-weight: bold;
+            font-size: 0.9em;
+            margin: 5px 0;
+            word-break: break-word;
+        }
+        .watch-link {
+            display: inline-block;
+            background: #2c7da0;
+            color: white;
+            text-decoration: none;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            margin-top: 5px;
+        }
+        .watch-link:hover {
+            background: #1f5068;
+        }
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 0.8em;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+<h1>📺 Ma Sélection IPTV</h1>
+<div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Filtrer une chaîne...">
+    <button id="reloadBtn">⟳ Recharger</button>
+</div>
+<div id="groupsContainer" class="groups-container"></div>
+<footer>Les chaînes s'ouvrent dans le navigateur ou dans votre lecteur par défaut.</footer>
+
+<script>
+    
+    const PLAYLIST_URL = 'https://raw.githubusercontent.com/amaman0906-crypto/myiptv/refs/heads/main/myiptv1.m3u
+';
+
+    let allChannels = []; // tableau des chaînes { name, logo, group, url }
+
+    async function loadPlaylist() {
+        try {
+            const response = await fetch(PLAYLIST_URL);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const text = await response.text();
+            allChannels = parseM3U(text);
+            displayGroups(allChannels);
+        } catch (err) {
+            document.getElementById('groupsContainer').innerHTML = `<p style="color:red; text-align:center;">Erreur de chargement : ${err.message}<br>Vérifiez que l'URL du M3U est correcte et accessible.</p>`;
+        }
+    }
+
+    function parseM3U(data) {
+        const lines = data.split(/\r?\n/);
+        const channels = [];
+        let current = {};
+
+        for (let line of lines) {
+            line = line.trim();
+            if (line.startsWith('#EXTINF:')) {
+                // Extraire logo, group-title, nom
+                const logoMatch = line.match(/tvg-logo="([^"]*)"/);
+                const groupMatch = line.match(/group-title="([^"]*)"/);
+                const nameMatch = line.match(/,(.*)$/);
+                current = {
+                    logo: logoMatch ? logoMatch[1] : '',
+                    group: groupMatch ? groupMatch[1] : 'Non classé',
+                    name: nameMatch ? nameMatch[1].trim() : 'Chaîne inconnue',
+                    url: ''
+                };
+            } else if (line.startsWith('http') && current.name) {
+                current.url = line;
+                channels.push({ ...current });
+                current = {};
+            }
+        }
+        return channels;
+    }
+
+    function displayGroups(channels) {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        let filtered = channels;
+        if (searchTerm) {
+            filtered = channels.filter(ch => ch.name.toLowerCase().includes(searchTerm));
+        }
+
+        // Regroupement par groupe
+        const groupsMap = new Map();
+        for (const ch of filtered) {
+            const grp = ch.group || 'Non classé';
+            if (!groupsMap.has(grp)) groupsMap.set(grp, []);
+            groupsMap.get(grp).push(ch);
+        }
+
+        // Trier les groupes par ordre alphabétique (vous pouvez personnaliser)
+        const sortedGroups = Array.from(groupsMap.keys()).sort();
+
+        const container = document.getElementById('groupsContainer');
+        container.innerHTML = '';
+
+        for (const grp of sortedGroups) {
+            const chans = groupsMap.get(grp);
+            const groupDiv = document.createElement('div');
+            groupDiv.className = 'group-card';
+            groupDiv.innerHTML = `
+                <div class="group-title">📂 ${grp}</div>
+                <div class="channels-grid" id="grid-${grp.replace(/[^a-z0-9]/gi, '')}"></div>
+            `;
+            container.appendChild(groupDiv);
+            const gridDiv = groupDiv.querySelector('.channels-grid');
+            for (const ch of chans) {
+                const card = document.createElement('div');
+                card.className = 'channel-card';
+                card.innerHTML = `
+                    <img class="channel-logo" src="${ch.logo || 'https://via.placeholder.com/60?text=No+Logo'}" 
+                         onerror="this.src='https://via.placeholder.com/60?text=No+Logo'">
+                    <div class="channel-name">${escapeHtml(ch.name)}</div>
+                    <a class="watch-link" href="${ch.url}" target="_blank">▶ Regarder</a>
+                `;
+                gridDiv.appendChild(card);
+            }
+        }
+        if (filtered.length === 0) {
+            container.innerHTML = '<p style="text-align:center;">Aucune chaîne trouvée.</p>';
+        }
+    }
+
+    // petit utilitaire pour éviter les problèmes de caractères
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    document.getElementById('reloadBtn').addEventListener('click', () => loadPlaylist());
+    document.getElementById('searchInput').addEventListener('input', () => displayGroups(allChannels));
+    loadPlaylist();
+</script>
+</body>
+</html>
